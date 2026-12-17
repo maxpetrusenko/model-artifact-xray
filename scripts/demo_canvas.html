@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>model-artifact-xray replay</title>
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-muted: #F3EFE6;
+      --border: #DDD7C9;
+      --border-strong: #C6BEB0;
+      --ink: #1C1B18;
+      --ink-muted: #5F5B52;
+      --ink-soft: #8A8478;
+      --terracotta: #D97757;
+      --terracotta-bg: #FDF2ED;
+      --slate: #52729B;
+      --slate-bg: #EFF4FA;
+      --forest: #2F7A59;
+      --forest-bg: #EEF7F2;
+      --alert: #C93B2B;
+      --alert-bg: #FCECE9;
+      --amber: #B96B16;
+      --amber-bg: #FDF5E8;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1280px;
+      height: 800px;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 1280px;
+      height: 800px;
+      background-color: var(--bg);
+      background-image: radial-gradient(#D5CFC2 1px, transparent 1px);
+      background-size: 20px 20px;
+      background-position: 24px 24px;
+    }
+
+    /* Figma-style rulers */
+    .ruler-corner {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 24px;
+      height: 24px;
+      background: #EFECE3;
+      border-right: 1px solid var(--border-strong);
+      border-bottom: 1px solid var(--border-strong);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 8px;
+      color: var(--ink-soft);
+    }
+
+    .ruler-top {
+      position: absolute;
+      top: 0;
+      left: 24px;
+      width: 1256px;
+      height: 24px;
+      background: #F4F1E8;
+      border-bottom: 1px solid var(--border-strong);
+      z-index: 19;
+    }
+
+    .ruler-left {
+      position: absolute;
+      top: 24px;
+      left: 0;
+      width: 24px;
+      height: 776px;
+      background: #F4F1E8;
+      border-right: 1px solid var(--border-strong);
+      z-index: 19;
+    }
+
+    /* Registration crosshairs */
+    .crosshair {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0.42;
+    }
+    .crosshair::before,
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      background: var(--ink-soft);
+    }
+    .crosshair::before {
+      top: 8px;
+      left: 0;
+      width: 18px;
+      height: 1px;
+    }
+    .crosshair::after {
+      top: 0;
+      left: 8px;
+      width: 1px;
+      height: 18px;
+    }
+    .ch-tl { top: 34px; left: 34px; }
+    .ch-tr { top: 34px; right: 14px; }
+    .ch-bl { bottom: 14px; left: 34px; }
+    .ch-br { bottom: 14px; right: 14px; }
+
+    .workspace {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      width: 1256px;
+      height: 776px;
+      padding: 18px 24px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 11px 16px;
+      box-shadow: 0 1px 2px rgba(28, 27, 24, 0.04);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--terracotta-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .replay-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--terracotta);
+      background: var(--terracotta-bg);
+      border: 1px solid #E8B8A7;
+      border-radius: 5px;
+      padding: 3px 8px;
+    }
+
+    .subtitle {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .metric-chip {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .metric-chip strong {
+      color: var(--slate);
+      font-weight: 700;
+    }
+
+    .metric-chip.alert-chip strong {
+      color: var(--alert);
+    }
+
+    .lanes-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .lane {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow: hidden;
+      transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+      box-shadow: 0 1px 2px rgba(28, 27, 24, 0.04);
+    }
+
+    .lane.active-focus {
+      border-color: var(--slate);
+      box-shadow: 0 0 0 2px rgba(82, 114, 155, 0.14);
+    }
+
+    .lane.alert-flash {
+      border-color: var(--alert);
+      background: #FFF9F8;
+      box-shadow: 0 0 0 2.5px rgba(201, 59, 43, 0.22);
+    }
+
+    .lane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .lane-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lane-index {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+    }
+
+    .lane-title {
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .lane-badge {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+    }
+
+    .lane-badge.ok {
+      color: var(--forest);
+      background: var(--forest-bg);
+      border-color: #B7DEC9;
+    }
+
+    .lane-badge.warn {
+      color: var(--amber);
+      background: var(--amber-bg);
+      border-color: #E8CA9C;
+    }
+
+    .lane-badge.danger {
+      color: var(--alert);
+      background: var(--alert-bg);
+      border-color: #EBB5AE;
+    }
+
+    .lane-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 0;
+    }
+
+    .row-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      opacity: 0.35;
+      transform: translateY(2px);
+    }
+
+    .row-card.revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .row-card.highlight-alert {
+      background: var(--alert-bg);
+      border-color: #E4A39B;
+      color: var(--alert);
+    }
+
+    .row-card.highlight-mod {
+      background: var(--amber-bg);
+      border-color: #E5C392;
+    }
+
+    .row-card.highlight-ok {
+      background: var(--forest-bg);
+      border-color: #B9DEC9;
+    }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tag.danger {
+      color: var(--alert);
+      border-color: #E4A39B;
+      background: #FFFFFF;
+    }
+
+    .tag.mod {
+      color: var(--amber);
+      border-color: #E5C392;
+    }
+
+    .tag.add {
+      color: var(--slate);
+      border-color: #B8CBE0;
+    }
+
+    .tag.ok {
+      color: var(--forest);
+      border-color: #B9DEC9;
+    }
+
+    .row-right {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .row-card.highlight-alert .row-right {
+      color: var(--alert);
+      font-weight: 700;
+    }
+
+    .slice-meter {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      background: #FAF8F3;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slice-meter-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+
+    .slice-track {
+      position: relative;
+      height: 14px;
+      border-radius: 4px;
+      background: #E8E3D8;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .slice-fill-head {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 6px;
+      background: var(--terracotta);
+    }
+
+    .slice-fill-skip {
+      position: absolute;
+      top: 0;
+      left: 6px;
+      right: 0;
+      height: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #EBE7DC,
+        #EBE7DC 6px,
+        #E2DDD0 6px,
+        #E2DDD0 12px
+      );
+    }
+
+    .alert-banner {
+      margin-top: auto;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #E4A39B;
+      background: var(--alert-bg);
+      color: var(--alert);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      opacity: 0;
+    }
+
+    .alert-banner.visible {
+      opacity: 1;
+    }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      padding: 0 4px;
+    }
+
+    .progress-track {
+      width: 320px;
+      height: 6px;
+      border-radius: 99px;
+      background: #E4DFD4;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--terracotta);
+    }
+
+    /* Multi-agent Figma cursors */
+    .cursor {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 40;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .cursor-label {
+      margin-left: 14px;
+      margin-top: -4px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #FFFFFF;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(28, 27, 24, 0.22);
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas-stage" id="stage">
+    <div class="ruler-corner">px</div>
+    <svg class="ruler-top" id="ruler-top" width="1256" height="24"></svg>
+    <svg class="ruler-left" id="ruler-left" width="24" height="776"></svg>
+
+    <div class="crosshair ch-tl"></div>
+    <div class="crosshair ch-tr"></div>
+    <div class="crosshair ch-bl"></div>
+    <div class="crosshair ch-br"></div>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="brand-group">
+          <div class="brand-mark">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1.5L14 5V11L8 14.5L2 11V5L8 1.5Z" stroke="#D97757" stroke-width="1.5"/>
+              <path d="M1.5 8H14.5" stroke="#C93B2B" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <span class="brand-title">artifact-xray</span>
+          <span class="replay-pill">RESULTS REPLAY</span>
+          <span class="subtitle">Replaying saved scan output from results/demo_xray.json</span>
+        </div>
+        <div class="telemetry-strip">
+          <div class="metric-chip" id="chip-range">Range <strong>0 B</strong></div>
+          <div class="metric-chip" id="chip-diff">Diff <strong>0 B</strong></div>
+          <div class="metric-chip alert-chip" id="chip-guard">Bomb Guard <strong>--</strong></div>
+        </div>
+      </header>
+
+      <main class="lanes-grid">
+        <!-- Lane 1: HTTP Range Header Slice -->
+        <section class="lane" id="lane-1">
+          <div class="lane-head">
+            <div class="lane-title-wrap">
+              <span class="lane-index">01</span>
+              <span class="lane-title">HTTP Range Header Slice</span>
+            </div>
+            <span class="lane-badge ok" id="badge-1">206 Partial</span>
+          </div>
+          <div class="lane-body" id="body-1"></div>
+        </section>
+
+        <!-- Lane 2: Manifest Diff & Offset Check -->
+        <section class="lane" id="lane-2">
+          <div class="lane-head">
+            <div class="lane-title-wrap">
+              <span class="lane-index">02</span>
+              <span class="lane-title">Manifest Diff &amp; Offset Check</span>
+            </div>
+            <span class="lane-badge warn" id="badge-2">Zero weights</span>
+          </div>
+          <div class="lane-body" id="body-2"></div>
+        </section>
+
+        <!-- Lane 3: Static Pickletools Opcodes -->
+        <section class="lane" id="lane-3">
+          <div class="lane-head">
+            <div class="lane-title-wrap">
+              <span class="lane-index">03</span>
+              <span class="lane-title">Static Pickletools Opcodes</span>
+            </div>
+            <span class="lane-badge danger" id="badge-3">No pickle.loads</span>
+          </div>
+          <div class="lane-body" id="body-3"></div>
+        </section>
+
+        <!-- Lane 4: Archive Boundary Audit -->
+        <section class="lane" id="lane-4">
+          <div class="lane-head">
+            <div class="lane-title-wrap">
+              <span class="lane-index">04</span>
+              <span class="lane-title">Archive Boundary Audit</span>
+            </div>
+            <span class="lane-badge danger" id="badge-4">0 B extracted</span>
+          </div>
+          <div class="lane-body" id="body-4"></div>
+        </section>
+      </main>
+
+      <footer class="footer-bar">
+        <span id="status-line">RESULTS REPLAY // Initializing saved telemetry</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="clock-label">0.0s / 8.0s</span>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 3 colored Figma-style cursors -->
+    <div class="cursor" id="cursor-range">
+      <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
+        <path d="M1.5 1.5L15.5 11.2L8.7 12.6L5.6 19.2L1.5 1.5Z" fill="#D97757" stroke="#FFFFFF" stroke-width="1.5"/>
+      </svg>
+      <div class="cursor-label" style="background:#D97757;">Range Fetch</div>
+    </div>
+
+    <div class="cursor" id="cursor-diff">
+      <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
+        <path d="M1.5 1.5L15.5 11.2L8.7 12.6L5.6 19.2L1.5 1.5Z" fill="#52729B" stroke="#FFFFFF" stroke-width="1.5"/>
+      </svg>
+      <div class="cursor-label" style="background:#52729B;">Manifest Diff</div>
+    </div>
+
+    <div class="cursor" id="cursor-guard">
+      <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
+        <path id="guard-arrow" d="M1.5 1.5L15.5 11.2L8.7 12.6L5.6 19.2L1.5 1.5Z" fill="#2F7A59" stroke="#FFFFFF" stroke-width="1.5"/>
+      </svg>
+      <div class="cursor-label" id="guard-label" style="background:#2F7A59;">Static Guard</div>
+    </div>
+  </div>
+
+  <script>
+    const DURATION_MS = 8000;
+    let DATA = null;
+    let manualControl = false;
+
+    function drawRulers() {
+      const topSvg = document.getElementById("ruler-top");
+      const leftSvg = document.getElementById("ruler-left");
+      const ns = "http://www.w3.org/2000/svg";
+
+      for (let x = 0; x <= 1256; x += 20) {
+        const major = x % 100 === 0;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", x);
+        line.setAttribute("x2", x);
+        line.setAttribute("y1", major ? 6 : 15);
+        line.setAttribute("y2", 24);
+        line.setAttribute("stroke", major ? "#A7A091" : "#CFC9BA");
+        line.setAttribute("stroke-width", "1");
+        topSvg.appendChild(line);
+
+        if (major && x > 0) {
+          const text = document.createElementNS(ns, "text");
+          text.setAttribute("x", x + 3);
+          text.setAttribute("y", 13);
+          text.setAttribute("fill", "#7A7467");
+          text.setAttribute("font-size", "9");
+          text.setAttribute("font-family", "SF Mono, ui-monospace, monospace");
+          text.textContent = String(x);
+          topSvg.appendChild(text);
+        }
+      }
+
+      for (let y = 0; y <= 776; y += 20) {
+        const major = y % 100 === 0;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("y1", y);
+        line.setAttribute("y2", y);
+        line.setAttribute("x1", major ? 6 : 15);
+        line.setAttribute("x2", 24);
+        line.setAttribute("stroke", major ? "#A7A091" : "#CFC9BA");
+        line.setAttribute("stroke-width", "1");
+        leftSvg.appendChild(line);
+
+        if (major && y > 0) {
+          const text = document.createElementNS(ns, "text");
+          text.setAttribute("x", 11);
+          text.setAttribute("y", y + 10);
+          text.setAttribute("fill", "#7A7467");
+          text.setAttribute("font-size", "8.5");
+          text.setAttribute("font-family", "SF Mono, ui-monospace, monospace");
+          text.setAttribute("transform", `rotate(-90 11 ${y + 10})`);
+          text.textContent = String(y);
+          leftSvg.appendChild(text);
+        }
+      }
+    }
+
+    function fmtBytes(n) {
+      if (n >= 1000000) return `${(n / 1048576).toFixed(2)} MiB`;
+      if (n >= 1024) return `${(n / 1024).toFixed(1)} KiB`;
+      return `${n} B`;
+    }
+
+    function buildLanes(data) {
+      const base = data.range_inspect_base.manifest;
+      const baseReq = data.range_inspect_base.http_trace.requests;
+      const diff = data.range_diff.diff;
+      const overlap = data.overlap_anomaly.manifest;
+      const bomb = data.header_bomb_guard;
+      const pkl = data.pickle_audit;
+      const tar = data.archive_tar_audit;
+      const zip = data.archive_zip_audit;
+
+      document.getElementById("chip-range").innerHTML =
+        `Range <strong>${base.bytes_transferred} B / ${fmtBytes(base.shard_size)}</strong>`;
+      document.getElementById("chip-diff").innerHTML =
+        `Diff <strong>${diff.bytes_transferred} B / ${fmtBytes(diff.base_shard_size + diff.target_shard_size)}</strong>`;
+      document.getElementById("chip-guard").innerHTML =
+        `Bomb Guard <strong>${bomb.server_bytes_sent} B abort</strong>`;
+
+      // Lane 1 content
+      const b1 = document.getElementById("body-1");
+      b1.innerHTML = `
+        <div class="slice-meter">
+          <div class="slice-meter-top">
+            <span>base.safetensors (${fmtBytes(base.shard_size)})</span>
+            <span>read ${base.bytes_transferred} B (0.015%)</span>
+          </div>
+          <div class="slice-track">
+            <div class="slice-fill-head"></div>
+            <div class="slice-fill-skip"></div>
+          </div>
+        </div>
+        <div class="row-card highlight-ok" data-lane="1" data-at="500">
+          <div class="row-left"><span class="tag ok">206</span><span>GET ${baseReq[0].range}</span></div>
+          <span class="row-right">${baseReq[0].bytes} B -> hdr_len=${base.header_size}</span>
+        </div>
+        <div class="row-card highlight-ok" data-lane="1" data-at="1300">
+          <div class="row-left"><span class="tag ok">206</span><span>GET ${baseReq[1].range}</span></div>
+          <span class="row-right">${baseReq[1].bytes} B -> ${base.tensor_count} tensors</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="1" data-at="2400">
+          <div class="row-left"><span class="tag danger">ABORT</span><span>header_bomb.safetensors</span></div>
+          <span class="row-right">32 MiB &gt; 16 MiB @ ${bomb.server_bytes_sent} B</span>
+        </div>
+        <div class="alert-banner" id="alert-1">
+          <span>HEADER BOMB REJECTED</span>
+          <span>${bomb.code} (${bomb.server_bytes_sent} B read)</span>
+        </div>
+      `;
+
+      // Lane 2 content
+      const mod = diff.modified[0];
+      const addedName = Object.keys(diff.added)[0];
+      const addedMeta = diff.added[addedName];
+      const shifted = diff.offset_shifted[0];
+      const overlapIssue = overlap.issues[0];
+      const b2 = document.getElementById("body-2");
+      b2.innerHTML = `
+        <div class="row-card" data-lane="2" data-at="1500">
+          <div class="row-left"><span class="tag ok">SAME</span><span>${diff.identical[0]}</span></div>
+          <span class="row-right">[256, 512] F16</span>
+        </div>
+        <div class="row-card highlight-mod" data-lane="2" data-at="2200">
+          <div class="row-left"><span class="tag mod">MOD</span><span>${mod.name}</span></div>
+          <span class="row-right">[256,1024]->[256,1280] (+${fmtBytes(mod.byte_delta)})</span>
+        </div>
+        <div class="row-card" data-lane="2" data-at="2900">
+          <div class="row-left"><span class="tag add">ADD</span><span>${addedName}</span></div>
+          <span class="row-right">[${addedMeta.shape.join(",")}] (+${addedMeta.byte_length} B)</span>
+        </div>
+        <div class="row-card" data-lane="2" data-at="3500">
+          <div class="row-left"><span class="tag">SHIFT</span><span>${shifted.name}</span></div>
+          <span class="row-right">offset +${shifted.offset_delta} B</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="2" data-at="4300">
+          <div class="row-left"><span class="tag danger">OVERLAP</span><span>${overlapIssue.tensor}</span></div>
+          <span class="row-right">[256,768] collides [0,512]</span>
+        </div>
+        <div class="alert-banner" id="alert-2">
+          <span>OVERLAPPING TENSOR SLICE</span>
+          <span>${overlapIssue.code}</span>
+        </div>
+      `;
+
+      // Lane 3 content
+      const b3 = document.getElementById("body-3");
+      const benign = pkl.globals_referenced.filter((g) => !g.category);
+      const flagged = pkl.findings;
+      b3.innerHTML = `
+        <div class="row-card highlight-ok" data-lane="3" data-at="2800">
+          <div class="row-left"><span class="tag ok">SAFE</span><span>${benign[0].module}.${benign[0].name}</span></div>
+          <span class="row-right">@${benign[0].position} ${benign[0].opcode}</span>
+        </div>
+        <div class="row-card highlight-ok" data-lane="3" data-at="3300">
+          <div class="row-left"><span class="tag ok">SAFE</span><span>${benign[1].module}.${benign[1].name}</span></div>
+          <span class="row-right">@${benign[1].position} ${benign[1].opcode}</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="3" data-at="4700">
+          <div class="row-left"><span class="tag danger">${flagged[0].category}</span><span>${flagged[0].symbol}</span></div>
+          <span class="row-right">@${flagged[0].position} ${flagged[0].opcode}</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="3" data-at="5200">
+          <div class="row-left"><span class="tag danger">${flagged[1].category}</span><span>${flagged[1].symbol}</span></div>
+          <span class="row-right">@${flagged[1].position} ${flagged[1].opcode}</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="3" data-at="5700">
+          <div class="row-left"><span class="tag danger">${flagged[2].category}</span><span>${flagged[2].symbol}</span></div>
+          <span class="row-right">@${flagged[2].position} ${flagged[2].opcode}</span>
+        </div>
+        <div class="alert-banner" id="alert-3">
+          <span>3 FLAGGED PICKLE GLOBALS</span>
+          <span>${pkl.streams_scanned[0]} (${pkl.total_opcodes} ops)</span>
+        </div>
+      `;
+
+      // Lane 4 content
+      const b4 = document.getElementById("body-4");
+      const tarTrav = tar.findings[0];
+      const tarSym = tar.findings[1];
+      const tarDup = tar.findings[2];
+      const zipRatio = zip.findings[2];
+      b4.innerHTML = `
+        <div class="row-card highlight-alert" data-lane="4" data-at="5300">
+          <div class="row-left"><span class="tag danger">TRAVERSAL</span><span>${tarTrav.member}</span></div>
+          <span class="row-right">${tar.source}</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="4" data-at="5650">
+          <div class="row-left"><span class="tag danger">SYMLINK</span><span>${tarSym.member} -> ${tarSym.target}</span></div>
+          <span class="row-right">${tarSym.code}</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="4" data-at="6000">
+          <div class="row-left"><span class="tag danger">COLLISION</span><span>${tarDup.member} == weights.json</span></div>
+          <span class="row-right">${tarDup.code}</span>
+        </div>
+        <div class="row-card highlight-alert" data-lane="4" data-at="6350">
+          <div class="row-left"><span class="tag danger">RATIO</span><span>${zipRatio.member}</span></div>
+          <span class="row-right">${zipRatio.ratio}x (${zip.source})</span>
+        </div>
+        <div class="alert-banner" id="alert-4">
+          <span>ARCHIVE BOUNDARY VIOLATION</span>
+          <span>tar=${tar.findings.length} zip=${zip.findings.length}</span>
+        </div>
+      `;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function samplePath(keyframes, ms) {
+      if (ms <= keyframes[0].t) return [keyframes[0].x, keyframes[0].y];
+      const last = keyframes[keyframes.length - 1];
+      if (ms >= last.t) return [last.x, last.y];
+      for (let i = 0; i < keyframes.length - 1; i++) {
+        const k0 = keyframes[i];
+        const k1 = keyframes[i + 1];
+        if (ms >= k0.t && ms <= k1.t) {
+          const raw = (ms - k0.t) / Math.max(1, k1.t - k0.t);
+          const eased = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+          return [lerp(k0.x, k1.x, eased), lerp(k0.y, k1.y, eased)];
+        }
+      }
+      return [last.x, last.y];
+    }
+
+    const CURSOR_PATHS = {
+      range: [
+        { t: 0, x: 180, y: 170 },
+        { t: 900, x: 460, y: 215 },
+        { t: 1800, x: 520, y: 265 },
+        { t: 2800, x: 485, y: 312 },
+        { t: 5000, x: 250, y: 325 },
+        { t: 8000, x: 350, y: 328 },
+      ],
+      diff: [
+        { t: 0, x: 840, y: 170 },
+        { t: 1800, x: 930, y: 210 },
+        { t: 2600, x: 1090, y: 245 },
+        { t: 3800, x: 1060, y: 310 },
+        { t: 4600, x: 980, y: 345 },
+        { t: 8000, x: 990, y: 350 },
+      ],
+      guard: [
+        { t: 0, x: 300, y: 520 },
+        { t: 2400, x: 470, y: 322 },
+        { t: 4300, x: 860, y: 345 },
+        { t: 5200, x: 480, y: 605 },
+        { t: 6000, x: 950, y: 545 },
+        { t: 6600, x: 920, y: 650 },
+        { t: 8000, x: 940, y: 655 },
+      ],
+    };
+
+    function applyStateAtTime(ms) {
+      const clamped = Math.max(0, Math.min(DURATION_MS, ms));
+
+      document.querySelectorAll(".row-card").forEach((el) => {
+        const at = Number(el.dataset.at || 0);
+        el.classList.toggle("revealed", clamped >= at);
+      });
+
+      const alert1 = clamped >= 2600;
+      const alert2 = clamped >= 4450;
+      const alert3 = clamped >= 4900;
+      const alert4 = clamped >= 6450;
+
+      document.getElementById("alert-1").classList.toggle("visible", alert1);
+      document.getElementById("alert-2").classList.toggle("visible", alert2);
+      document.getElementById("alert-3").classList.toggle("visible", alert3);
+      document.getElementById("alert-4").classList.toggle("visible", alert4);
+
+      const pulse = Math.sin((clamped / 160) * Math.PI) > 0;
+      document.getElementById("lane-1").classList.toggle("alert-flash", alert1 && (clamped < 3900 || pulse));
+      document.getElementById("lane-2").classList.toggle("alert-flash", alert2 && (clamped < 5600 || pulse));
+      document.getElementById("lane-3").classList.toggle("alert-flash", alert3 && pulse);
+      document.getElementById("lane-4").classList.toggle("alert-flash", alert4 && pulse);
+
+      const [rx, ry] = samplePath(CURSOR_PATHS.range, clamped);
+      const [dx, dy] = samplePath(CURSOR_PATHS.diff, clamped);
+      const [gx, gy] = samplePath(CURSOR_PATHS.guard, clamped);
+      document.getElementById("cursor-range").style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+      document.getElementById("cursor-diff").style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      document.getElementById("cursor-guard").style.transform = `translate3d(${gx}px, ${gy}px, 0)`;
+
+      const guardAlert = alert1 || alert2 || alert3 || alert4;
+      const guardColor = guardAlert ? "#C93B2B" : "#2F7A59";
+      document.getElementById("guard-label").style.background = guardColor;
+      document.getElementById("guard-arrow").setAttribute("fill", guardColor);
+
+      let status = "RESULTS REPLAY // Fetching HTTP Range 0-7 and header manifest";
+      if (clamped >= 2400 && clamped < 4300) {
+        status = "RESULTS REPLAY // Header bomb blocked at 8 B; diffing 736 B across 4.13 MiB shards";
+      } else if (clamped >= 4300 && clamped < 6350) {
+        status = "RESULTS REPLAY // Overlapping offsets + 3 flagged pickle globals caught statically";
+      } else if (clamped >= 6350) {
+        status = "RESULTS REPLAY // Tar traversal, symlink escape, duplicate member, 1015.1x zip ratio blocked";
+      }
+      document.getElementById("status-line").textContent = status;
+      document.getElementById("clock-label").textContent = `${(clamped / 1000).toFixed(1)}s / 8.0s`;
+      document.getElementById("progress-fill").style.width = `${(clamped / DURATION_MS) * 100}%`;
+    }
+
+    window.__setTime = function (ms) {
+      manualControl = true;
+      applyStateAtTime(ms);
+    };
+
+    window.__initReplay = async function (overrideData) {
+      drawRulers();
+      if (overrideData) {
+        DATA = overrideData;
+      } else if (window.__xrayData) {
+        DATA = window.__xrayData;
+      } else {
+        const resp = await fetch("../results/demo_xray.json");
+        DATA = await resp.json();
+      }
+      buildLanes(DATA);
+      applyStateAtTime(0);
+
+      let startTs = null;
+      function tick(ts) {
+        if (manualControl) return;
+        if (startTs === null) startTs = ts;
+        const elapsed = (ts - startTs) % DURATION_MS;
+        applyStateAtTime(elapsed);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    };
+
+    window.addEventListener("DOMContentLoaded", () => {
+      window.__initReplay().catch((err) => {
+        console.error(err);
+      });
+    });
+  </script>
+</body>
+</html>

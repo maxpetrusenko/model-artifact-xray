@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Run ruff lint
+        run: uv run ruff check src/ tests/ scripts/
+
+      - name: Run test suite
+        run: uv run pytest -v
+
+      - name: CLI smoke check
+        run: |
+          uv run artifact-xray --help
+          uv run python -c "import tempfile, json, struct, subprocess, pathlib; d = tempfile.mkdtemp(); p = pathlib.Path(d) / 'smoke.safetensors'; hdr = json.dumps({'w': {'dtype': 'F16', 'shape': [2, 2], 'data_offsets': [0, 8]}}).encode(); p.write_bytes(struct.pack('<Q', len(hdr)) + hdr + b'\x00' * 8); subprocess.run(['uv', 'run', 'artifact-xray', 'inspect', str(p), '--json'], check=True)"

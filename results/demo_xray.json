@@ -1,0 +1,426 @@
+{
+  "fixture_type": "deterministic-synthetic-suite",
+  "range_inspect_base": {
+    "manifest": {
+      "source": "http://127.0.0.1:49745/base.safetensors",
+      "source_type": "http",
+      "shard_size": 2097473,
+      "header_size": 313,
+      "bytes_transferred": 321,
+      "range_supported": true,
+      "metadata": {
+        "format": "pt",
+        "revision": "v1"
+      },
+      "tensors": {
+        "embed.weight": {
+          "dtype": "F16",
+          "shape": [
+            256,
+            512
+          ],
+          "data_offsets": [
+            0,
+            262144
+          ],
+          "num_elements": 131072,
+          "byte_length": 262144
+        },
+        "layers.0.q_proj.weight": {
+          "dtype": "F16",
+          "shape": [
+            256,
+            1024
+          ],
+          "data_offsets": [
+            262144,
+            786432
+          ],
+          "num_elements": 262144,
+          "byte_length": 524288
+        },
+        "layers.0.mlp.down_proj.weight": {
+          "dtype": "F16",
+          "shape": [
+            512,
+            1280
+          ],
+          "data_offsets": [
+            786432,
+            2097152
+          ],
+          "num_elements": 655360,
+          "byte_length": 1310720
+        }
+      },
+      "tensor_count": 3,
+      "total_tensor_bytes": 2097152,
+      "issues": [],
+      "valid": true
+    },
+    "http_trace": {
+      "server_bytes_sent": 321,
+      "requests": [
+        {
+          "file": "base.safetensors",
+          "range": "bytes=0-7",
+          "bytes": 8
+        },
+        {
+          "file": "base.safetensors",
+          "range": "bytes=8-320",
+          "bytes": 313
+        }
+      ]
+    }
+  },
+  "range_diff": {
+    "diff": {
+      "base_source": "http://127.0.0.1:49745/base.safetensors",
+      "target_source": "http://127.0.0.1:49745/target.safetensors",
+      "bytes_transferred": 736,
+      "base_bytes_transferred": 321,
+      "target_bytes_transferred": 415,
+      "base_shard_size": 2097473,
+      "target_shard_size": 2231199,
+      "base_tensor_count": 3,
+      "target_tensor_count": 4,
+      "identical": [
+        "embed.weight",
+        "layers.0.mlp.down_proj.weight"
+      ],
+      "modified": [
+        {
+          "name": "layers.0.q_proj.weight",
+          "old_dtype": "F16",
+          "new_dtype": "F16",
+          "old_shape": [
+            256,
+            1024
+          ],
+          "new_shape": [
+            256,
+            1280
+          ],
+          "old_bytes": 524288,
+          "new_bytes": 655360,
+          "byte_delta": 131072,
+          "old_offsets": [
+            262144,
+            786432
+          ],
+          "new_offsets": [
+            262144,
+            917504
+          ],
+          "changed_fields": [
+            "shape",
+            "byte_length"
+          ]
+        }
+      ],
+      "added": {
+        "layers.0.extra_row.weight": {
+          "dtype": "F16",
+          "shape": [
+            1,
+            1280
+          ],
+          "data_offsets": [
+            2228224,
+            2230784
+          ],
+          "num_elements": 1280,
+          "byte_length": 2560
+        }
+      },
+      "removed": {},
+      "offset_shifted": [
+        {
+          "name": "layers.0.mlp.down_proj.weight",
+          "old_offsets": [
+            786432,
+            2097152
+          ],
+          "new_offsets": [
+            917504,
+            2228224
+          ],
+          "offset_delta": 131072
+        }
+      ],
+      "metadata_diff": {
+        "revision": {
+          "old": "v1",
+          "new": "v2"
+        }
+      },
+      "base_valid": true,
+      "target_valid": true
+    },
+    "http_trace": {
+      "server_bytes_sent": 736,
+      "requests": [
+        {
+          "file": "base.safetensors",
+          "range": "bytes=0-7",
+          "bytes": 8
+        },
+        {
+          "file": "base.safetensors",
+          "range": "bytes=8-320",
+          "bytes": 313
+        },
+        {
+          "file": "target.safetensors",
+          "range": "bytes=0-7",
+          "bytes": 8
+        },
+        {
+          "file": "target.safetensors",
+          "range": "bytes=8-414",
+          "bytes": 407
+        }
+      ]
+    }
+  },
+  "overlap_anomaly": {
+    "manifest": {
+      "source": "http://127.0.0.1:49745/overlap.safetensors",
+      "source_type": "http",
+      "shard_size": 2097152,
+      "header_size": 159,
+      "bytes_transferred": 167,
+      "range_supported": true,
+      "metadata": {},
+      "tensors": {
+        "layers.0.attn.weight": {
+          "dtype": "F16",
+          "shape": [
+            16,
+            16
+          ],
+          "data_offsets": [
+            0,
+            512
+          ],
+          "num_elements": 256,
+          "byte_length": 512
+        },
+        "layers.0.gate.weight": {
+          "dtype": "F16",
+          "shape": [
+            16,
+            16
+          ],
+          "data_offsets": [
+            256,
+            768
+          ],
+          "num_elements": 256,
+          "byte_length": 512
+        }
+      },
+      "tensor_count": 2,
+      "total_tensor_bytes": 1024,
+      "issues": [
+        {
+          "code": "overlapping_offsets",
+          "severity": "error",
+          "tensor": "layers.0.gate.weight",
+          "detail": "Tensor layers.0.gate.weight [256, 768] overlaps prior tensor layers.0.attn.weight ending at 512"
+        }
+      ],
+      "valid": false
+    },
+    "http_trace": {
+      "server_bytes_sent": 167,
+      "requests": [
+        {
+          "file": "overlap.safetensors",
+          "range": "bytes=0-7",
+          "bytes": 8
+        },
+        {
+          "file": "overlap.safetensors",
+          "range": "bytes=8-166",
+          "bytes": 159
+        }
+      ]
+    }
+  },
+  "header_bomb_guard": {
+    "rejected": true,
+    "code": "header_too_large",
+    "detail": "Declared header size 33554432 exceeds limit 16777216 bytes",
+    "limit_bytes": 16777216,
+    "server_bytes_sent": 8,
+    "requests": [
+      {
+        "file": "header_bomb.safetensors",
+        "range": "bytes=0-7",
+        "bytes": 8
+      }
+    ]
+  },
+  "pickle_audit": {
+    "source": "adapter_checkpoint.pt",
+    "container_type": "pytorch-zip",
+    "streams_scanned": [
+      "archive/data.pkl"
+    ],
+    "total_opcodes": 30,
+    "callable_op_count": 4,
+    "globals_referenced": [
+      {
+        "stream": "archive/data.pkl",
+        "opcode": "STACK_GLOBAL",
+        "position": 28,
+        "module": "collections",
+        "name": "OrderedDict",
+        "category": null
+      },
+      {
+        "stream": "archive/data.pkl",
+        "opcode": "STACK_GLOBAL",
+        "position": 53,
+        "module": "torch",
+        "name": "FloatStorage",
+        "category": null
+      },
+      {
+        "stream": "archive/data.pkl",
+        "opcode": "STACK_GLOBAL",
+        "position": 67,
+        "module": "os",
+        "name": "system",
+        "category": "code-execution"
+      },
+      {
+        "stream": "archive/data.pkl",
+        "opcode": "STACK_GLOBAL",
+        "position": 87,
+        "module": "socket",
+        "name": "socket",
+        "category": "io-network"
+      },
+      {
+        "stream": "archive/data.pkl",
+        "opcode": "STACK_GLOBAL",
+        "position": 107,
+        "module": "builtins",
+        "name": "eval",
+        "category": "dynamic-eval"
+      }
+    ],
+    "findings": [
+      {
+        "stream": "archive/data.pkl",
+        "category": "code-execution",
+        "severity": "high",
+        "code": "flagged_global",
+        "opcode": "STACK_GLOBAL",
+        "position": 67,
+        "symbol": "os.system",
+        "detail": "Global os.system can execute processes or native calls"
+      },
+      {
+        "stream": "archive/data.pkl",
+        "category": "io-network",
+        "severity": "high",
+        "code": "flagged_global",
+        "opcode": "STACK_GLOBAL",
+        "position": 87,
+        "symbol": "socket.socket",
+        "detail": "Global socket.socket exposes filesystem or network I/O"
+      },
+      {
+        "stream": "archive/data.pkl",
+        "category": "dynamic-eval",
+        "severity": "high",
+        "code": "flagged_global",
+        "opcode": "STACK_GLOBAL",
+        "position": 107,
+        "symbol": "builtins.eval",
+        "detail": "Global builtins.eval supports dynamic code loading or evaluation"
+      }
+    ],
+    "category_counts": {
+      "code-execution": 1,
+      "io-network": 1,
+      "dynamic-eval": 1
+    },
+    "flagged_count": 3,
+    "clean": false
+  },
+  "archive_tar_audit": {
+    "source": "model_bundle.tar",
+    "archive_type": "tar",
+    "member_count": 4,
+    "compressed_size": 10240,
+    "total_uncompressed_size": 8,
+    "max_compression_ratio": 0.0,
+    "findings": [
+      {
+        "code": "path_traversal",
+        "severity": "error",
+        "member": "../escape_script.sh",
+        "detail": "Archive member contains parent traversal segment '..': ../escape_script.sh",
+        "target": null,
+        "ratio": null
+      },
+      {
+        "code": "symlink_escape",
+        "severity": "error",
+        "member": "sub/link_out",
+        "detail": "Symlink sub/link_out -> ../../etc/passwd escapes archive root (resolved: ../etc/passwd)",
+        "target": "../../etc/passwd",
+        "ratio": null
+      },
+      {
+        "code": "duplicate_member",
+        "severity": "error",
+        "member": "./weights.json",
+        "detail": "Normalized path collision with weights.json: ./weights.json",
+        "target": null,
+        "ratio": null
+      }
+    ],
+    "clean": false
+  },
+  "archive_zip_audit": {
+    "source": "payload_layer.zip",
+    "archive_type": "zip",
+    "member_count": 3,
+    "compressed_size": 1385,
+    "total_uncompressed_size": 1048598,
+    "max_compression_ratio": 1015.08,
+    "findings": [
+      {
+        "code": "path_traversal",
+        "severity": "error",
+        "member": "../../outside.txt",
+        "detail": "Archive member contains parent traversal segment '..': ../../outside.txt",
+        "target": null,
+        "ratio": null
+      },
+      {
+        "code": "symlink_escape",
+        "severity": "error",
+        "member": "pkg/link",
+        "detail": "Symlink pkg/link -> ../../secret.key escapes archive root (resolved: ../secret.key)",
+        "target": "../../secret.key",
+        "ratio": null
+      },
+      {
+        "code": "compression_ratio_anomaly",
+        "severity": "error",
+        "member": "zeros_blob.bin",
+        "detail": "Extreme compression ratio 1015.1x (1033 -> 1048576 bytes)",
+        "target": null,
+        "ratio": 1015.08
+      }
+    ],
+    "clean": false
+  }
+}
