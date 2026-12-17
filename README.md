@@ -1,8 +1,10 @@
 # model-artifact-xray
 
+![model-artifact-xray overview](./docs/assets/hero.png)
+
 ![artifact-xray multi-lane replay](./docs/assets/xray-demo.gif)
 
-Full video replay (`docs/assets/xray-demo.mp4`) and architecture cross-section (`docs/assets/hero.png`).
+Full video replay (`docs/assets/xray-demo.mp4`).
 
 `artifact-xray` inspects ML model files without downloading tensor weights, importing pickle deserializers, or writing extracted archive members to disk.
 
